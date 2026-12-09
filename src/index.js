@@ -18,7 +18,9 @@ const chunkImplementations = {
     1.19: () => require('./pc/1.18/chunk'),
     '1.20': () => require('./pc/1.18/chunk'),
     1.21: () => require('./pc/1.18/chunk'),
-    26.1: () => require('./pc/1.18/chunk')
+    26.1: () => require('./pc/1.18/chunk'),
+    26.2: () => require('./pc/1.18/chunk'),
+    26.3: () => require('./pc/1.18/chunk')
   },
   bedrock: {
     0.14: () => require('./bedrock/0.14/chunk'),
@@ -34,10 +36,15 @@ const chunkImplementations = {
 }
 
 module.exports = loader
-// Caching
-const blobCache = require('./bedrock/common/BlobCache')
-module.exports.BlobEntry = blobCache.BlobEntry
-module.exports.BlobType = blobCache.BlobType
+// Caching (loaded lazily so PC-only consumers never parse Bedrock blob code)
+let blobCache
+function getBlobCache () {
+  return (blobCache ??= require('./bedrock/common/BlobCache'))
+}
+Object.defineProperties(module.exports, {
+  BlobEntry: { enumerable: true, get: () => getBlobCache().BlobEntry },
+  BlobType: { enumerable: true, get: () => getBlobCache().BlobType }
+})
 
 // Each implementation is required at most once and then reused, so repeated loader() calls (e.g. a proxy serving
 // several bots) stay a plain map lookup rather than re-entering require().
