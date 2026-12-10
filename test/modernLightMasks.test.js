@@ -11,7 +11,7 @@ describe('26.3 light masks', () => {
     assert.deepStrictEqual(BitArray.fromByteArray([], 1).toByteArray(), [])
   })
 
-  for (const version of ['1.18.2', '26.1', '26.2', '26.3']) {
+  for (const version of ['1.18.2', '26.1', '26.2', '26.3', '26.4']) {
     it(`round trips block and sky light on ${version}`, () => {
       const Chunk = require('../')(version)
       const chunk = new Chunk({ minY: -64, worldHeight: 384 })

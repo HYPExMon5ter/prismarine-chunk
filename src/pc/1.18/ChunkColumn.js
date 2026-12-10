@@ -1,6 +1,6 @@
 const SmartBuffer = require('smart-buffer').SmartBuffer
 const BitArray = require('../common/BitArrayNoSpan')
-const BiomeSection = require('../common/PaletteBiome')
+const createBiomeSection = require('../common/PaletteBiome')
 const CommonChunkColumn = require('../common/CommonChunkColumn')
 const constants = require('../common/constants')
 const neededBits = require('../common/neededBits')
@@ -23,7 +23,10 @@ module.exports = (Block, mcData) => {
   // interpreted them as ~8x fewer/wrong bits than the real mask - confirmed
   // by decompiling ByteBufCodecs.BIT_SET from the official 26.3 server jar.
   const lightMasksAreByteArrays = mcData.version['>=']('26.3')
+  const biomesPerBlock = mcData.version['>=']('26.4')
   const ChunkSection = require('../common/PaletteChunkSection')(Block)
+  const BiomeSection = createBiomeSection(biomesPerBlock)
+  const toBiomePos = biomesPerBlock ? toSectionPos : toBiomeCellPos
   return class ChunkColumn extends CommonChunkColumn {
     static get section () { return ChunkSection }
     constructor (options) {
@@ -94,7 +97,7 @@ module.exports = (Block, mcData) => {
         minY: parsed.minY,
 
         sections: parsed.sections.map(s => ChunkSection.fromJson(s)),
-        biomes: parsed.biomes.map(s => BiomeSection.fromJson(s)),
+        biomes: parsed.biomes.map(s => BiomeSection.fromJson(s, noSizePrefix)),
         blockEntities: parsed.blockEntities,
 
         skyLightMask: BitArray.fromLongArray(parsed.skyLightMask, 1),
@@ -383,7 +386,7 @@ function getLightSectionIndex (pos, minY) {
   return Math.floor((pos.y - minY) / 16) + 1
 }
 
-function toBiomePos (pos, minY) {
+function toBiomeCellPos (pos, minY) {
   return { x: pos.x >> 2, y: ((pos.y - minY) & 0xF) >> 2, z: pos.z >> 2 }
 }
 
