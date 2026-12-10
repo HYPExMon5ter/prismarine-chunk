@@ -279,6 +279,7 @@ class ByteStream {
   writeVarInt (value) {
     this.resizeForWriteIfNeeded(9)
     let offset = 0
+    value >>>= 0 // A 32-bit value with its top bit set, like many zigzag-encoded block hashes, is negative in JS
     while (value >= 0x80) {
       this.buffer[this.writeOffset + offset] = (value & 0x7f) | 0x80
       value = value >>> 7

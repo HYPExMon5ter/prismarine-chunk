@@ -3,6 +3,8 @@ const fs = require('fs')
 const { join } = require('path')
 const versions = ['bedrock_1.16.220', 'bedrock_1.17.10', 'bedrock_1.18.0', 'bedrock_1.19.1']
 const assert = require('assert')
+const mcData = require('minecraft-data')
+const { Vec3 } = require('vec3')
 
 const { BlobEntry, BlobType } = require('prismarine-chunk')
 
@@ -74,7 +76,7 @@ for (const version of versions) {
 
       async function processSubChunk (x, y, z, payload) {
         const column = new ChunkColumn({ x, z })
-        column.networkDecodeSubChunkNoCache(y, payload)
+        await column.networkDecodeSubChunkNoCache(y, payload)
 
         const encoded = await column.networkEncodeSubChunkNoCache(y)
         if (!encoded.equals(payload)) {
@@ -87,10 +89,10 @@ for (const version of versions) {
         const packet = require(join(__dirname, version, packetSubChunkWithoutCaching))
         if (packet.entries) {
           for (const entry of packet.entries) {
-            processSubChunk(packet.origin.x + entry.dx, packet.origin.y + entry.dy, packet.origin.z + entry.dz, packet.blob_id, Buffer.from(entry.payload))
+            await processSubChunk(packet.origin.x + entry.dx, packet.origin.y + entry.dy, packet.origin.z + entry.dz, Buffer.from(entry.payload))
           }
         } else {
-          processSubChunk(packet.x, packet.y, packet.z, Buffer.from(packet.data))
+          await processSubChunk(packet.x, packet.y, packet.z, Buffer.from(packet.data))
         }
       })
 
@@ -128,11 +130,12 @@ for (const version of versions) {
         assert(packet.cache_enabled, "you didn't dump packets correctly")
 
         if (packet.entries) {
-          for (const entry of packet.entries) {
-            processCachedSubChunk(packet.origin.x + entry.dx, packet.origin.y + entry.dy, packet.origin.z + entry.dz, packet.blob_id, Buffer.from(entry.payload))
+          const { blobs } = require(join(__dirname, version, packetSubChunkCacheMissReponse))
+          for (const entry of packet.entries.filter(entry => entry.blob_id in blobs)) {
+            await processCachedSubChunk(packet.origin.x + entry.dx, packet.origin.y + entry.dy, packet.origin.z + entry.dz, entry.blob_id, Buffer.from(entry.payload))
           }
         } else {
-          processCachedSubChunk(packet.x, packet.y, packet.z, packet.blob_id, Buffer.from(packet.data))
+          await processCachedSubChunk(packet.x, packet.y, packet.z, packet.blob_id, Buffer.from(packet.data))
         }
       })
     }
@@ -173,7 +176,100 @@ for (const version of versions) {
   })
 }
 
+// 0.14 to 1.0 are Pocket Edition, with chunk formats of their own
+const pocketVersions = ['0.14', '0.15', '1.0']
+
+for (const { minecraftVersion, majorVersion } of mcData.versions.bedrock) {
+  const version = 'bedrock_' + minecraftVersion
+
+  if (pocketVersions.includes(majorVersion)) {
+    it('has a chunk implementation for ' + version, () => {
+      const ChunkColumn = require('prismarine-chunk')(version)
+      assert.ok(new ChunkColumn())
+    })
+    continue
+  }
+
+  describe('bedrock chunk round trip on ' + version, () => {
+    // Enough states for a palette of several bits, from everywhere in the list
+    function fill (column, registry, minY) {
+      const air = registry.blocksByName.air.defaultState
+      const states = [air]
+      const step = Math.floor(registry.blockStates.length / 200)
+      for (let stateId = 0; stateId < registry.blockStates.length; stateId += step) states.push(stateId)
+      const blocks = []
+      for (let i = 0; i < 4096; i++) {
+        blocks.push({ pos: new Vec3(i & 15, minY + (i >> 8), (i >> 4) & 15), stateId: states[i % states.length] })
+      }
+      for (const { pos, stateId } of blocks) column.setBlockStateId(pos, stateId)
+      return blocks
+    }
+
+    async function roundTrip (registry, sectionY, prepare) {
+      const ChunkColumn = require('prismarine-chunk')(registry)
+      const column = new ChunkColumn({ x: 0, z: 0 })
+      const blocks = prepare(column, registry, sectionY * 16)
+      const decoded = new ChunkColumn({ x: 0, z: 0 })
+      if (registry.version['>=']('1.18')) {
+        await decoded.networkDecodeSubChunkNoCache(sectionY, await column.networkEncodeSubChunkNoCache(sectionY))
+      } else {
+        await decoded.networkDecodeNoCache(await column.networkEncodeNoCache(), 1)
+      }
+      for (const { pos, stateId } of blocks) {
+        assert.strictEqual(decoded.getBlockStateId(pos), stateId, 'block state at ' + pos)
+        assert.strictEqual(decoded.getBlock(pos).name, registry.blockStates[stateId].name)
+      }
+    }
+
+    const modes = { 'as the version data has them': null, 'with sequential ids': false }
+    if (require('prismarine-registry')(version).supportFeature('blockHashes')) modes['with hashed ids'] = true
+
+    for (const [mode, hashed] of Object.entries(modes)) {
+      it(mode, async () => {
+        const registry = require('prismarine-registry')(version)
+        if (hashed !== null) {
+          registry.handleStartGame({ block_network_ids_are_hashes: hashed, itemstates: [] })
+          assert.strictEqual(Object.keys(registry.blocksByRuntimeId).length, registry.blockStates.length, 'every block state has its own id')
+        }
+        const sectionY = registry.version['>=']('1.18') ? -4 : 0
+        await roundTrip(registry, sectionY, fill)
+
+        // A section of one block is sent without a palette. Cover both signs of a hash.
+        for (const name of ['stone', 'dirt', 'grass', 'bedrock', 'water'].filter(name => registry.blocksByName[name])) {
+          await roundTrip(registry, sectionY, (column, registry, minY) => {
+            const stateId = registry.blocksByName[name].defaultState
+            column.newSection(sectionY)
+            const blocks = []
+            for (let i = 0; i < 4096; i++) {
+              blocks.push({ pos: new Vec3(i & 15, minY + (i >> 8), (i >> 4) & 15), stateId })
+              column.setBlockStateId(blocks[i].pos, stateId)
+            }
+            column.getSectionAtIndex(sectionY).compact(0)
+            assert.strictEqual(column.getSectionAtIndex(sectionY).palette[0].length, 1)
+            return blocks
+          })
+        }
+      })
+    }
+  })
+}
+
 describe('special bedrock tests', () => {
+  it('keeps the sub chunks a column already has when another arrives from the cache', async () => {
+    const registry = require('prismarine-registry')('bedrock_1.19.1')
+    const ChunkColumn = require('prismarine-chunk')(registry)
+    const stone = registry.blocksByName.stone.defaultState
+    const store = new Map()
+    const decoded = new ChunkColumn({ x: 0, z: 0 })
+    for (const y of [-4, 0, 5]) {
+      const column = new ChunkColumn({ x: 0, z: 0 })
+      column.setBlockStateId(new Vec3(0, y * 16, 0), stone)
+      const [hash] = await column.networkEncodeSubChunk(y, store)
+      assert.deepStrictEqual(await decoded.networkDecodeSubChunk([hash], store), [])
+    }
+    for (const y of [-4, 0, 5]) assert.strictEqual(decoded.getBlockStateId(new Vec3(0, y * 16, 0)), stone)
+  })
+
   // Test for some special cases that are not covered by the normal tests
   it('can load v1 subchunks in level_chunk', async () => {
     // SubChunk v1 is only sent by 3rd party servers

@@ -8,7 +8,7 @@
 
 [![Try it on gitpod](https://img.shields.io/badge/try-on%20gitpod-brightgreen.svg)](https://gitpod.io/#https://github.com/PrismarineJS/prismarine-chunk)
 
-A class to hold chunk data for Minecraft: PC 1.8, 1.9, 1.10, 1.11, 1.12, 1.13, 1.14, 1.15, 1.16, 1.17, 1.18, 1.19, 1.20, 1.21, 26.1, 26.2, 26.3 and 26.4 and Bedrock Edition 0.14 and 1.0, 1.16, 1.17, 1.18, 1.19, 1.20 and 1.21
+A class to hold chunk data for Minecraft: PC 1.8, 1.9, 1.10, 1.11, 1.12, 1.13, 1.14, 1.15, 1.16, 1.17, 1.18, 1.19, 1.20, 1.21, 26.1, 26.2, 26.3 and 26.4 and Bedrock Edition 0.14, 0.15 and 1.0, 1.16, 1.17, 1.18, 1.19, 1.20, 1.21 and 1.26
 
 ## About this fork
 
@@ -18,6 +18,7 @@ A fork of [PrismarineJS/prismarine-chunk](https://github.com/PrismarineJS/prisma
  * Block and sky light read in the server's order on 1.9 and later, and faster palette searches (both from upstream, not yet in a release).
  * Loads only the chunk implementation of the version in use.
  * `BiomeSection.fromJson` keeps `noSizePrefix`, so a section restored from JSON serializes correctly.
+ * Bedrock 1.26, hashed block ids in both directions (1.19.80 and newer), and sub chunks below y=0 and from the client's blob cache. Tested on every Bedrock version from 1.16.201 to 1.26.60.
 
 ## Usage
 

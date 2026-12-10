@@ -30,8 +30,8 @@ class SubChunk {
   }
 
   // Creates an air chunk
-  static create (registry, Block, y) {
-    const subChunk = new this(registry, Block, { y })
+  static create (registry, Block, options) {
+    const subChunk = new this(registry, Block, options)
     // Fill first layer with zero
     subChunk.blocks.push(new PalettedStorage(1))
     subChunk.palette.push([])
@@ -56,7 +56,7 @@ class SubChunk {
       case 9:
         storageCount = stream.readByte()
         if (this.subChunkVersion >= 9) {
-          this.y = stream.readByte() // Sub Chunk Index
+          this.y = stream.readInt8() // Sub Chunk Index, negative below y=0
         }
         if (storageCount > 2) {
           // This is technically not an error, but not currently aware of any servers
@@ -160,12 +160,17 @@ class SubChunk {
     stream.writeUInt8(this.subChunkVersion)
     stream.writeUInt8(this.blocks.length)
     if (this.subChunkVersion >= 9) { // Caves and cliffs (1.17-1.18)
-      stream.writeUInt8(this.y)
+      stream.writeInt8(this.y)
     }
     for (let l = 0; l < this.blocks.length; l++) {
       if (compact) this.compact(l) // Compact before encoding
       this.writeStorage(stream, l, format)
     }
+  }
+
+  // The id a block state has over the network
+  getRuntimeId (stateId) {
+    return stateId
   }
 
   writeStorage (stream, storageLayer, format) {
@@ -185,7 +190,7 @@ class SubChunk {
 
     if (format === StorageType.Runtime) {
       for (const block of this.palette[storageLayer]) {
-        stream.writeZigZagVarInt(block.stateId)
+        stream.writeZigZagVarInt(this.getRuntimeId(block.stateId))
       }
     } else {
       for (const block of this.palette[storageLayer]) {

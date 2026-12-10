@@ -140,7 +140,7 @@ class ChunkColumn180 extends ChunkColumn13 {
         // in 1.17.30+, chunk index is sent in payload
         const section = new SubChunk(this.registry, this.Block, { y: i, subChunkVersion: this.subChunkVersion })
         section.decode(StorageType.Runtime, stream)
-        this.setSection(i, section)
+        this.setSection(section.y, section)
       }
     }
 
@@ -260,9 +260,7 @@ class ChunkColumn180 extends ChunkColumn13 {
       return misses
     }
 
-    // Reset the sections & length, when we add a section, it will auto increment
-    this.sections = []
-    this.sectionsLen = 0
+    // The sections this column already has stay: sub chunks arrive a few at a time
     for (const blob of blobs) {
       const entry = blobStore.get(blob.toString())
 
