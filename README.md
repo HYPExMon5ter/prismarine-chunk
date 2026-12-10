@@ -15,6 +15,7 @@ A class to hold chunk data for Minecraft: PC 1.8, 1.9, 1.10, 1.11, 1.12, 1.13, 1
 A fork of [PrismarineJS/prismarine-chunk](https://github.com/PrismarineJS/prismarine-chunk) 1.41.0, made for [this Mineflayer fork](https://github.com/HYPExMon5ter/mineflayer).
 
  * Java 26.2, 26.3 and 26.4, including the 26.3 light masks and the per-block biomes of 26.4 (4,096 per section instead of 64).
+ * Block and sky light read in the server's order on 1.9 and later, and faster palette searches (both from upstream, not yet in a release).
  * Loads only the chunk implementation of the version in use.
  * `BiomeSection.fromJson` keeps `noSizePrefix`, so a section restored from JSON serializes correctly.
 
