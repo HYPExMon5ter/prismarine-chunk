@@ -83,6 +83,14 @@ class SubChunk {
   }
 
   loadPalettedBlocks (storageLayer, stream, bitsPerBlock, format) {
+    // Servers from 1.17.30 on send a layer of a single block as its runtime id alone
+    if (format === StorageType.Runtime && bitsPerBlock === 0) {
+      this.blocks[storageLayer] = new PalettedStorage(1)
+      this.loadRuntimePalette(storageLayer, stream, 1)
+      this.blocks[storageLayer].incrementPalette(this.palette[storageLayer])
+      return
+    }
+
     const storage = new PalettedStorage(bitsPerBlock)
     storage.read(stream)
     this.blocks[storageLayer] = storage
@@ -310,7 +318,7 @@ class SubChunk {
       return
     }
 
-    const newStorage = new PalettedStorage(neededBits(newPalette.length - 1))
+    const newStorage = new PalettedStorage(Math.max(neededBits(newPalette.length - 1), 1))
     for (let x = 0; x < 16; x++) {
       for (let y = 0; y < 16; y++) {
         for (let z = 0; z < 16; z++) {

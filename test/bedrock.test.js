@@ -284,6 +284,23 @@ describe('special bedrock tests', () => {
     console.log('Unique blocks', blocks.map(e => e.name))
     // No error is OK
   })
+
+  it('can load the single-block sections a 1.17.40 server sends', () => {
+    const registry = require('prismarine-registry')('bedrock_1.17.40')
+    const ChunkColumn = require('prismarine-chunk')(registry)
+    const Stream = require('../src/bedrock/common/Stream')
+    const stone = registry.blocksByName.stone.defaultState
+    const stream = new Stream()
+    for (const [y, stateId] of [stone, registry.blocksByName.air.defaultState].entries()) {
+      for (const byte of [9, 1, y, 1]) stream.writeUInt8(byte) // version, layers, y, zero bits per block
+      stream.writeZigZagVarInt(stateId)
+    }
+    const column = new ChunkColumn({ x: 0, z: 0 })
+    column.networkDecodeNoCache(Buffer.concat([stream.getBuffer(), Buffer.alloc(256, 1), Buffer.from([0])]), 2)
+    assert.strictEqual(column.getBlock(new Vec3(3, 5, 7)).name, 'stone')
+    assert.strictEqual(column.getBlock(new Vec3(3, 21, 7)).name, 'air')
+    assert.strictEqual(column.getBiomeId(new Vec3(0, 0, 0)), 1)
+  })
 })
 
 describe('unknown runtime block hash falls back to air (#339)', () => {

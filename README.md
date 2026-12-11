@@ -18,7 +18,7 @@ A fork of [PrismarineJS/prismarine-chunk](https://github.com/PrismarineJS/prisma
  * Block and sky light read in the server's order on 1.9 and later, and faster palette searches (both from upstream, not yet in a release).
  * Loads only the chunk implementation of the version in use.
  * `BiomeSection.fromJson` keeps `noSizePrefix`, so a section restored from JSON serializes correctly.
- * Bedrock 1.26, hashed block ids in both directions (1.19.80 and newer), and sub chunks below y=0 and from the client's blob cache. Tested on every Bedrock version from 1.16.201 to 1.26.60.
+ * Bedrock 1.26, hashed block ids in both directions (1.19.80 and newer), the single-block sections of 1.17.30 and 1.17.40, and sub chunks below y=0 and from the client's blob cache. Tested on the official server of every Bedrock version from 1.16.201 to 1.26.60.
 
 ## Usage
 
